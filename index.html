@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0F2A44">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="استعلام ملاذ">
+<title>الاستعلام عن القوائم السلبية — ملاذ</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --navy:#0F2A44; --navy2:#1B3E61; --teal:#0E8C83; --bg:#F4F6F9; --card:#fff; --line:#E3E8EF;
+    --text:#1A2433; --muted:#6A7687; --red:#C0392B; --redbg:#FDECEA; --amber:#B9770E; --amberbg:#FEF5E7;
+    --green:#1E8449; --greenbg:#E9F7EF; --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);font-family:"IBM Plex Sans Arabic",system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;font-size:16px;-webkit-tap-highlight-color:transparent}
+  button,input,select{font:inherit}
+  .hidden{display:none!important}
+  .wrap{max-width:760px;margin:0 auto;padding:16px 16px calc(24px + env(safe-area-inset-bottom))}
+
+  /* Top bar */
+  header{background:var(--navy);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;position:sticky;top:0;z-index:5}
+  header .row{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:12px}
+  header img{width:34px;height:34px;border-radius:8px}
+  header .t1{font-weight:700;font-size:15px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  header .row>div:nth-child(2){min-width:0}
+  header .t2{font-size:12px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hbtn{white-space:nowrap}
+  .file{display:flex;align-items:center;gap:10px;border:1.5px dashed var(--line);border-radius:12px;padding:14px;cursor:pointer;color:var(--muted);font-size:14px}
+  .file input{display:none}
+  .tbl td{white-space:normal}.tbl td:nth-last-child(-n+2){white-space:nowrap}
+  header .sp{flex:1}
+  .hbtn{background:rgba(255,255,255,.12);color:#fff;border:0;border-radius:10px;padding:8px 12px;font-size:13px;cursor:pointer}
+  .hbtn.on{background:var(--teal)}
+
+  /* Cards & forms */
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:14px}
+  h2{font-size:18px;margin:0 0 12px}
+  h3{font-size:15px;margin:0 0 10px;color:var(--navy2)}
+  label{display:block;font-size:13px;color:var(--muted);margin:10px 0 6px}
+  input[type=text],input[type=password],input[type=search],select{width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:16px;outline:none}
+  input:focus,select:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(14,140,131,.15)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:12px;padding:13px 18px;font-weight:600;cursor:pointer;background:var(--teal);color:#fff}
+  .btn.block{width:100%;margin-top:14px}
+  .btn.ghost{background:#fff;color:var(--navy2);border:1px solid var(--line)}
+  .btn.danger{background:#fff;color:var(--red);border:1px solid #F1C4BE}
+  .btn.sm{padding:7px 10px;font-size:13px;border-radius:9px}
+  .btn:disabled{opacity:.55;cursor:default}
+  .err{color:var(--red);font-size:14px;margin-top:10px;min-height:1em}
+  .muted{color:var(--muted);font-size:13px}
+
+  /* Login */
+  #login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:linear-gradient(160deg,var(--navy) 0%,var(--navy2) 55%,var(--teal) 140%)}
+  #login .box{width:100%;max-width:400px;background:#fff;border-radius:20px;padding:28px 22px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+  #login .logo{display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:16px;text-align:center}
+  #login .logo img{width:64px;height:64px;border-radius:16px}
+  #login .logo b{font-size:19px;color:var(--navy)}
+  #login .note{font-size:12px;color:var(--muted);text-align:center;margin-top:16px;line-height:1.7}
+
+  /* Search */
+  .seg{display:flex;background:#EDF1F6;border-radius:12px;padding:4px;gap:4px;margin-bottom:6px}
+  .seg button{flex:1;border:0;background:transparent;padding:10px 6px;border-radius:9px;font-size:14px;color:var(--muted);cursor:pointer;font-weight:500}
+  .seg button.on{background:#fff;color:var(--navy);box-shadow:0 1px 3px rgba(0,0,0,.08);font-weight:700}
+  .hint{font-size:12px;color:var(--muted);margin-top:6px}
+
+  /* Results */
+  .verdict{border-radius:var(--radius);padding:16px 18px;margin-bottom:12px;display:flex;gap:12px;align-items:flex-start}
+  .verdict .ic{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;flex:none;color:#fff}
+  .verdict b{display:block;font-size:17px;margin-bottom:4px}
+  .verdict p{margin:0;font-size:14px;line-height:1.7}
+  .v-ok{background:var(--greenbg);border:1px solid #BFE6CF}.v-ok .ic{background:var(--green)}
+  .v-hit{background:var(--redbg);border:1px solid #F1C4BE}.v-hit .ic{background:var(--red)}
+  .v-weak{background:var(--amberbg);border:1px solid #F5D9A8}.v-weak .ic{background:var(--amber)}
+  .hit{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:10px;background:#fff}
+  .hit .top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;margin-bottom:8px}
+  .hit .nm{font-weight:700;font-size:16px}
+  .badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+  .b-red{background:var(--redbg);color:var(--red)} .b-amber{background:var(--amberbg);color:var(--amber)} .b-gray{background:#EEF1F5;color:var(--muted)}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px}
+  .kv span:nth-child(odd){color:var(--muted)}
+  .meta{font-size:12px;color:var(--muted);line-height:1.9;border-top:1px dashed var(--line);padding-top:10px;margin-top:6px}
+  .meta code{background:#EEF1F5;padding:1px 6px;border-radius:6px;direction:ltr;display:inline-block}
+
+  /* Admin */
+  .tabs{display:flex;gap:6px;margin-bottom:12px;overflow-x:auto}
+  .tabs button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 14px;cursor:pointer;white-space:nowrap;color:var(--navy2)}
+  .tabs button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .tbl{width:100%;border-collapse:collapse;font-size:13px}
+  .tbl th,.tbl td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:start;vertical-align:top}
+  .tbl th{color:var(--muted);font-weight:600;background:#FAFBFD}
+  .scroll{overflow-x:auto}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+  @media(max-width:520px){.grid2{grid-template-columns:1fr}}
+  .bar{height:8px;background:#EEF1F5;border-radius:99px;overflow:hidden;margin-top:10px}
+  .bar i{display:block;height:100%;width:0;background:var(--teal);transition:width .2s}
+  .toast{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:11px 18px;border-radius:12px;font-size:14px;z-index:50;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+  .spin{width:18px;height:18px;border:2px solid rgba(255,255,255,.5);border-top-color:#fff;border-radius:50%;animation:s .7s linear infinite}
+  @keyframes s{to{transform:rotate(360deg)}}
+
+  @media print{
+    header,.no-print,#admin{display:none!important}
+    body{background:#fff}
+    .card{border:0}
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ LOGIN ============ -->
+<section id="login" class="hidden">
+  <form class="box" id="loginForm" autocomplete="on">
+    <div class="logo">
+      <img src="icon-192.png" alt="">
+      <b id="loginTitle"></b>
+      <span class="muted" id="loginCompany"></span>
+    </div>
+    <label for="lu">اسم المستخدم</label>
+    <input type="text" id="lu" autocomplete="username" autocapitalize="off" spellcheck="false" required>
+    <label for="lp">كلمة المرور</label>
+    <input type="password" id="lp" autocomplete="current-password" required>
+    <button class="btn block" id="loginBtn" type="submit">تسجيل الدخول</button>
+    <div class="err" id="loginErr"></div>
+    <div class="note">الحسابات يُنشئها مسؤول النظام فقط.<br>كل استعلام يُسجَّل باسم المستخدم ووقت الاستعلام.</div>
+  </form>
+</section>
+
+<!-- ============ APP ============ -->
+<section id="app" class="hidden">
+  <header>
+    <div class="row">
+      <img src="icon-192.png" alt="">
+      <div>
+        <div class="t1" id="hdrTitle"></div>
+        <div class="t2" id="hdrUser"></div>
+      </div>
+      <div class="sp"></div>
+      <button class="hbtn hidden" id="adminToggle">لوحة الأدمن</button>
+      <button class="hbtn" id="logoutBtn">خروج</button>
+    </div>
+  </header>
+
+  <!-- Search -->
+  <main class="wrap" id="searchView">
+    <div class="card no-print">
+      <h2>استعلام جديد</h2>
+      <div class="seg" id="seg">
+        <button type="button" data-t="name" class="on">بالاسم</button>
+        <button type="button" data-t="national_id">الرقم القومي</button>
+        <button type="button" data-t="passport">جواز السفر</button>
+      </div>
+      <form id="searchForm" autocomplete="off">
+        <input type="search" id="q" enterkeyhint="search" autocomplete="off">
+        <div class="hint" id="qHint"></div>
+        <button class="btn block" id="searchBtn" type="submit">استعلام</button>
+        <div class="err" id="searchErr"></div>
+      </form>
+    </div>
+    <div id="result"></div>
+  </main>
+
+  <!-- Admin -->
+  <main class="wrap hidden" id="admin">
+    <div class="tabs" id="adminTabs">
+      <button data-p="lists" class="on">القوائم</button>
+      <button data-p="users">المستخدمون</button>
+      <button data-p="logs">سجل الاستعلامات</button>
+    </div>
+
+    <!-- Lists -->
+    <div id="p-lists">
+      <div class="card">
+        <h3>رفع قائمة من ملف Excel</h3>
+        <label class="file"><span class="btn sm" style="white-space:nowrap;flex:none">اختيار ملف</span><span id="xname">ملف Excel أو CSV — صف العناوين في أول سطر</span><input type="file" id="xfile" accept=".xlsx,.xls,.csv"></label>
+        <div id="mapBox" class="hidden">
+          <label>الشيت</label>
+          <select id="xsheet"></select>
+          <div class="muted" style="margin-top:8px" id="xinfo"></div>
+          <div class="grid2" id="mapFields"></div>
+          <div class="grid2">
+            <div>
+              <label>اسم القائمة</label>
+              <input type="text" id="listName" list="listNames" placeholder="مثال: قائمة مجلس الأمن الموحدة">
+              <datalist id="listNames"></datalist>
+            </div>
+            <div>
+              <label>المصدر / الجهة (اختياري)</label>
+              <input type="text" id="listSource">
+            </div>
+          </div>
+          <label style="display:flex;gap:8px;align-items:center;color:var(--text)">
+            <input type="checkbox" id="replace" checked> استبدال محتوى القائمة بالكامل (لو موجودة بنفس الاسم)
+          </label>
+          <button class="btn block" id="uploadBtn">رفع القائمة</button>
+          <div class="bar hidden" id="upBar"><i></i></div>
+          <div class="err" id="upErr"></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>القوائم الحالية</h3>
+        <div class="scroll"><table class="tbl" id="listsTbl"></table></div>
+      </div>
+    </div>
+
+    <!-- Users -->
+    <div id="p-users" class="hidden">
+      <div class="card">
+        <h3>إضافة مستخدم</h3>
+        <form id="newUser" class="grid2" autocomplete="off">
+          <div><label>اسم المستخدم (إنجليزي)</label><input type="text" id="nuUser" autocapitalize="off" spellcheck="false" required></div>
+          <div><label>الاسم بالكامل</label><input type="text" id="nuName" required></div>
+          <div><label>الإدارة / الفرع</label><input type="text" id="nuDept"></div>
+          <div><label>كلمة مرور مبدئية (10 أحرف على الأقل)</label><input type="text" id="nuPass" required minlength="10"></div>
+          <div><label>الصلاحية</label><select id="nuRole"><option value="user">مستعلِم</option><option value="admin">أدمن</option></select></div>
+          <div style="display:flex;align-items:flex-end"><button class="btn block" type="submit">إضافة</button></div>
+        </form>
+        <div class="err" id="nuErr"></div>
+      </div>
+      <div class="card">
+        <h3>المستخدمون</h3>
+        <div class="scroll"><table class="tbl" id="usersTbl"></table></div>
+      </div>
+    </div>
+
+    <!-- Logs -->
+    <div id="p-logs" class="hidden">
+      <div class="card">
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px">
+          <input type="search" id="logFilter" placeholder="فلترة بالاسم أو المستخدم">
+          <button class="btn ghost sm" id="logCsv">تصدير CSV</button>
+        </div>
+        <div class="scroll"><table class="tbl" id="logsTbl"></table></div>
+      </div>
+    </div>
+  </main>
+</section>
+
+<script>
+(() => {
+  const C = window.APP_CONFIG;
+  const sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY, {
+    auth: { persistSession: true, autoRefreshToken: true, storageKey: "malaz-screening-auth" }
+  });
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  const fmtDate = (d) => d ? new Date(d).toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Cairo" }) : "";
+  const toast = (msg) => { const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2800); };
+  const errMsg = (e) => (e && (e.message || e.error_description || e.error)) || "حدث خطأ غير متوقع";
+
+  $("loginTitle").textContent = C.APP_NAME; $("loginCompany").textContent = C.COMPANY;
+  $("hdrTitle").textContent = "القوائم السلبية";
+
+  let me = null;
+
+  // ---------------- Auth ----------------
+  async function boot() {
+    const { data } = await sb.auth.getSession();
+    if (data.session) await enter(); else showLogin();
+  }
+  function showLogin() { me = null; $("app").classList.add("hidden"); $("login").classList.remove("hidden"); $("lp").value = ""; }
+
+  $("loginForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const u = $("lu").value.trim().toLowerCase();
+    const email = u.includes("@") ? u : `${u}@${C.LOGIN_DOMAIN}`;
+    $("loginErr").textContent = ""; $("loginBtn").disabled = true;
+    const { error } = await sb.auth.signInWithPassword({ email, password: $("lp").value });
+    $("loginBtn").disabled = false;
+    if (error) { $("loginErr").textContent = /banned/i.test(error.message) ? "الحساب موقوف. راجع مسؤول النظام." : "اسم المستخدم أو كلمة المرور غير صحيحة"; return; }
+    await enter();
+  });
+
+  async function enter() {
+    const { data: u } = await sb.auth.getUser();
+    if (!u?.user) return showLogin();
+    const { data: p, error } = await sb.from("profiles").select("username, full_name, department, role, active").eq("id", u.user.id).single();
+    if (error || !p || !p.active) { await sb.auth.signOut(); showLogin(); $("loginErr").textContent = "الحساب غير مفعّل. راجع مسؤول النظام."; return; }
+    me = p;
+    $("hdrUser").textContent = [p.full_name || p.username, p.department].filter(Boolean).join(" — ");
+    $("adminToggle").classList.toggle("hidden", p.role !== "admin");
+    $("login").classList.add("hidden"); $("app").classList.remove("hidden");
+    showSearch(); setType("name"); $("q").focus();
+  }
+
+  $("logoutBtn").onclick = async () => { await sb.auth.signOut(); $("result").innerHTML = ""; showLogin(); };
+
+  // Idle logout
+  let idleT;
+  const resetIdle = () => { clearTimeout(idleT); idleT = setTimeout(async () => { if (me) { await sb.auth.signOut(); $("result").innerHTML = ""; showLogin(); $("loginErr").textContent = "تم تسجيل الخروج تلقائيًا لعدم الاستخدام."; } }, C.IDLE_MINUTES * 60000); };
+  ["click","keydown","touchstart"].forEach((ev) => document.addEventListener(ev, resetIdle, { passive: true }));
+  resetIdle();
+
+  // ---------------- Search ----------------
+  let sType = "name";
+  const HINTS = {
+    name: ["اكتب الاسم كما في البطاقة (ثنائي على الأقل، والأفضل رباعي)", "بالعربي أو بالإنجليزي — البحث بيطابق الاسم العربي مع نفس الاسم مكتوب بالإنجليزي"],
+    national_id: ["الرقم القومي كامل أو جزء منه", "14 رقم = مطابقة تامة، أو 7 أرقام متتالية على الأقل للبحث بجزء من الرقم"],
+    passport: ["رقم جواز السفر", "مطابقة تامة فقط"],
+  };
+  function setType(t) {
+    sType = t;
+    document.querySelectorAll("#seg button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
+    $("q").placeholder = HINTS[t][0]; $("qHint").textContent = HINTS[t][1];
+    $("q").inputMode = t === "national_id" ? "numeric" : "text";
+    $("q").value = ""; $("searchErr").textContent = "";
+  }
+  $("seg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { setType(b.dataset.t); $("q").focus(); } });
+
+  $("searchForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const q = $("q").value.trim();
+    if (!q) return;
+    $("searchErr").textContent = ""; $("searchBtn").disabled = true; $("searchBtn").innerHTML = '<span class="spin"></span>';
+    const { data, error } = await sb.rpc("screen_person", { p_type: sType, p_query: q });
+    $("searchBtn").disabled = false; $("searchBtn").textContent = "استعلام";
+    if (error) {
+      if (error.code === "42501") { await sb.auth.signOut(); return showLogin(); }
+      $("searchErr").textContent = errMsg(error); return;
+    }
+    renderResult(q, data);
+  });
+
+  const TYPE_LBL = { name: "الاسم", national_id: "الرقم القومي", passport: "جواز السفر" };
+  function scoreBadge(s, partial, phonetic) {
+    const p = (partial ? " · جزئي" : "") + (phonetic ? " · صوتي" : "");
+    if (s >= 90) return `<span class="badge b-red">تطابق قوي ${s}%${p}</span>`;
+    if (s >= 70) return `<span class="badge b-amber">تطابق محتمل ${s}%${p}</span>`;
+    return `<span class="badge b-gray">تشابه ضعيف ${s}%${p}</span>`;
+  }
+
+  const isCleared = (st) => /not\s*black|تم التصالح|مرفوع/i.test(st || "");
+  function statusBadge(st) {
+    if (!st) return "";
+    const cls = isCleared(st) ? "b-gray" : /watch|مراقب/i.test(st) ? "b-amber" : "b-red";
+    return `<span class="badge ${cls}" style="margin-top:4px">${esc(st)}</span>`;
+  }
+  function renderResult(q, d) {
+    const res = d.results || [];
+    const top = res.filter((r) => !isCleared(r.status)).reduce((m, r) => Math.max(m, +r.score || 0), 0);
+    let v;
+    if (!res.length) {
+      v = `<div class="verdict v-ok"><div class="ic">✓</div><div><b>لا يوجد تطابق</b><p>لم يظهر ${esc(TYPE_LBL[sType])} المُدخل في أي من القوائم المسجلة على المنصة.</p></div></div>`;
+    } else if (top >= 70) {
+      v = `<div class="verdict v-hit"><div class="ic">!</div><div><b>يوجد تطابق محتمل (${res.length})</b><p>لا تستكمل التعامل مع العميل. قارن البيانات أدناه ببيانات العميل (الرقم القومي، تاريخ الميلاد، الجنسية)، وأبلغ مسؤول الامتثال فورًا مع رقم مرجع الاستعلام.</p></div></div>`;
+    } else if (res.every((r) => isCleared(r.status))) {
+      v = `<div class="verdict v-weak"><div class="ic">i</div><div><b>مُدرج سابقًا ثم رُفع من القائمة</b><p>الاسم ظهر بحالة "تم التصالح / Not Blacklisted". تأكد من المطابقة، وراجع مسؤول الامتثال قبل اتخاذ القرار.</p></div></div>`;
+    } else {
+      v = `<div class="verdict v-weak"><div class="ic">?</div><div><b>تشابه ضعيف (${res.length})</b><p>الأسماء أدناه متشابهة جزئيًا فقط. تأكد من اختلاف الرقم القومي وتاريخ الميلاد قبل الاستمرار، ولو عندك أي شك ارجع لمسؤول الامتثال.</p></div></div>`;
+    }
+    const rows = res.map((r) => {
+      const f = [["القائمة", r.list_name], ["النوع", r.subject_type], ["الرقم القومي", r.national_id], ["جواز السفر", r.passport_no],
+                 ["الجنسية", r.nationality], ["تاريخ الميلاد", r.birth_date], ["الشركة", r.company_name !== r.full_name ? r.company_name : ""],
+                 ["الموبايل", r.mobile], ["سبب الإدراج", r.listing_reason], ["التفاصيل", r.reason_detail], ["الجهة المُبلِّغة", r.data_source],
+                 ["تاريخ الإدراج", r.listing_date], ["رقم المرجع/القرار", r.reference_no]]
+        .filter(([, x]) => x).map(([k, x]) => `<span>${k}</span><span>${esc(x)}</span>`).join("");
+      return `<div class="hit"><div class="top"><div class="nm">${esc(r.full_name)}</div>${scoreBadge(+r.score, r.partial, r.phonetic)}${statusBadge(r.status)}</div><div class="kv">${f}</div></div>`;
+    }).join("");
+    const lists = (d.lists || []).map((l) => `${esc(l.name)} (آخر تحديث ${new Date(l.updated).toLocaleDateString("ar-EG")})`).join("، ") || "لا توجد قوائم مرفوعة";
+    $("result").innerHTML = `
+      <div class="card">
+        ${v}${rows}
+        <div class="meta">
+          رقم مرجع الاستعلام: <code>${esc(d.ref)}</code><br>
+          المُستعلَم عنه (${esc(TYPE_LBL[sType])}): <b>${esc(q)}</b><br>
+          الوقت: ${fmtDate(d.searched_at)} — المستخدم: ${esc(me.full_name || me.username)}<br>
+          القوائم التي تم البحث فيها: ${lists}
+        </div>
+        <div class="no-print" style="display:flex;gap:8px;margin-top:12px">
+          <button class="btn ghost sm" onclick="window.print()">طباعة / حفظ PDF</button>
+          <button class="btn ghost sm" id="newQ">استعلام جديد</button>
+        </div>
+      </div>`;
+    $("newQ").onclick = () => { $("result").innerHTML = ""; $("q").value = ""; $("q").focus(); window.scrollTo(0, 0); };
+    $("result").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  // ---------------- Admin ----------------
+  const showSearch = () => { $("searchView").classList.remove("hidden"); $("admin").classList.add("hidden"); $("adminToggle").classList.remove("on"); $("adminToggle").textContent = "لوحة الأدمن"; };
+  $("adminToggle").onclick = () => {
+    if ($("admin").classList.contains("hidden")) {
+      $("searchView").classList.add("hidden"); $("admin").classList.remove("hidden");
+      $("adminToggle").classList.add("on"); $("adminToggle").textContent = "رجوع للاستعلام"; openPanel("lists");
+    } else showSearch();
+  };
+  $("adminTabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) openPanel(b.dataset.p); });
+  function openPanel(p) {
+    document.querySelectorAll("#adminTabs button").forEach((b) => b.classList.toggle("on", b.dataset.p === p));
+    ["lists", "users", "logs"].forEach((x) => $("p-" + x).classList.toggle("hidden", x !== p));
+    ({ lists: loadLists, users: loadUsers, logs: loadLogs })[p]();
+  }
+
+  // Lists
+  async function loadLists() {
+    const { data, error } = await sb.rpc("admin_lists");
+    if (error) return toast(errMsg(error));
+    $("listNames").innerHTML = data.map((l) => `<option value="${esc(l.name)}">`).join("");
+    $("listsTbl").innerHTML = `<tr><th>القائمة</th><th>المصدر</th><th>عدد الأسماء</th><th>آخر تحديث</th><th></th></tr>` +
+      (data.length ? data.map((l) => `<tr><td><b>${esc(l.name)}</b></td><td>${esc(l.source)}</td><td>${l.row_count.toLocaleString("ar-EG")}</td>
+        <td>${fmtDate(l.uploaded_at)}<div class="muted">${esc(l.uploaded_by)}</div></td>
+        <td><button class="btn danger sm" data-del="${l.id}" data-n="${esc(l.name)}">حذف</button></td></tr>`).join("")
+       : `<tr><td colspan="5" class="muted">لا توجد قوائم بعد</td></tr>`);
+  }
+  $("listsTbl").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-del]"); if (!b) return;
+    if (!confirm(`حذف قائمة "${b.dataset.n}" بالكامل؟ لا يمكن التراجع.`)) return;
+    const { error } = await sb.rpc("admin_delete_list", { p_list_id: +b.dataset.del });
+    if (error) return toast(errMsg(error));
+    toast("تم حذف القائمة"); loadLists();
+  });
+
+  // Excel import
+  const FIELDS = [
+    ["full_name", "الاسم *", /^(الاسم|اسم|name)|name.?(english|arabic|en|ar)?$/i],
+    ["national_id", "الرقم القومي", /قومي|national.?(id|no|number)|^id.?(number|no)$|^nid$|هوية|رقم.?ال?بطاقة/i],
+    ["passport_no", "جواز السفر", /جواز|passport/i],
+    ["nationality", "الجنسية", /جنسي|nationality/i],
+    ["birth_date", "تاريخ الميلاد", /ميلاد|birth|dob/i],
+    ["subject_type", "النوع (فرد/شركة)", /subject|نوع/i],
+    ["status", "الحالة", /^status$|الحالة/i],
+    ["listing_reason", "سبب الإدراج", /reason.?type|^سبب|^reason$|تهم/i],
+    ["reason_detail", "تفاصيل السبب", /^reason$|تفاصيل/i],
+    ["listing_date", "تاريخ الإدراج", /تاريخ.?ال?(إ|ا)دراج|listing.?date|date.?listed|تاريخ.?القرار|trans.?date/i],
+    ["reference_no", "رقم المرجع / القرار", /مرجع|reference|\bref\b|رقم.?القرار/i],
+    ["data_source", "الجهة المُبلِّغة / المصدر", /source|مصدر|الجهة/i],
+    ["mobile", "الموبايل", /mobile|موبايل|هاتف|phone/i],
+    ["company_name", "اسم الشركة", /company|شركة|منشأة/i],
+    ["tax_no", "الرقم الضريبي", /tax.?no|ضريب/i],
+  ];
+  const ID_FIELDS = new Set(["national_id", "passport_no", "mobile", "tax_no"]);
+  let wb = null, sheetRows = null, sheetRaw = null, headers = [];
+
+  async function loadXLSX() {
+    if (window.XLSX) return;
+    await new Promise((ok, no) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+  }
+  $("xfile").addEventListener("change", async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    $("xname").textContent = f.name;
+    $("upErr").textContent = "";
+    try {
+      await loadXLSX();
+      wb = XLSX.read(await f.arrayBuffer(), { type: "array" });
+      $("xsheet").innerHTML = wb.SheetNames.map((n) => `<option>${esc(n)}</option>`).join("");
+      if (!$("listName").value) $("listName").value = f.name.replace(/\.[^.]+$/, "");
+      readSheet(); $("mapBox").classList.remove("hidden");
+    } catch (err) { $("upErr").textContent = "تعذر قراءة الملف: " + errMsg(err); }
+  });
+  $("xsheet").addEventListener("change", readSheet);
+
+  function readSheet() {
+    const ws = wb.Sheets[$("xsheet").value];
+    sheetRows = XLSX.utils.sheet_to_json(ws, { defval: "", raw: false });
+    sheetRaw  = XLSX.utils.sheet_to_json(ws, { defval: "", raw: true });
+    headers = sheetRows.length ? Object.keys(sheetRows[0]) : [];
+    $("xinfo").textContent = `${sheetRows.length.toLocaleString("ar-EG")} صف — ${headers.length} عمود. اختر العمود المقابل لكل حقل:`;
+    const used = new Set();
+    $("mapFields").innerHTML = FIELDS.map(([k, lbl, rx]) => {
+      let guess = headers.find((h) => !used.has(h) && rx.test(h)) || "";
+      if (k === "nationality") guess = headers.find((h) => !used.has(h) && /جنسي|nationality/i.test(h)) || "";
+      if (guess) used.add(guess);
+      return `<div><label>${lbl}</label><select data-f="${k}"><option value="">— لا يوجد —</option>${headers.map((h) => `<option ${h === guess ? "selected" : ""}>${esc(h)}</option>`).join("")}</select></div>`;
+    }).join("");
+  }
+
+  const cellText = (k, i, col) => {
+    if (ID_FIELDS.has(k)) { const v = sheetRaw[i][col]; return typeof v === "number" ? v.toFixed(0) : String(v ?? "").trim(); }
+    return String(sheetRows[i][col] ?? "").trim();
+  };
+
+  $("uploadBtn").addEventListener("click", async () => {
+    const map = {}; document.querySelectorAll("#mapFields select").forEach((s) => { if (s.value) map[s.dataset.f] = s.value; });
+    const name = $("listName").value.trim();
+    if (!map.full_name) return ($("upErr").textContent = "لازم تحدد عمود الاسم");
+    if (!name) return ($("upErr").textContent = "اكتب اسم القائمة");
+    const rows = sheetRows.map((_, i) => { const o = {}; for (const [k, col] of Object.entries(map)) o[k] = cellText(k, i, col); return o; })
+                          .filter((r) => r.full_name || r.company_name || r.national_id || r.passport_no);
+    if (!rows.length) return ($("upErr").textContent = "مفيش بيانات في الأعمدة المختارة");
+    const btn = $("uploadBtn");
+    if (!btn.dataset.armed) {
+      btn.dataset.armed = "1";
+      btn.textContent = `تأكيد رفع ${rows.length.toLocaleString("ar-EG")} سجل إلى "${name}"${$("replace").checked ? " (استبدال)" : ""}`;
+      setTimeout(() => { delete btn.dataset.armed; btn.textContent = "رفع القائمة"; }, 8000);
+      return;
+    }
+    delete btn.dataset.armed; btn.textContent = "جاري الرفع...";
+
+    $("upErr").textContent = ""; $("uploadBtn").disabled = true; $("upBar").classList.remove("hidden");
+    const CH = 1000; let done = 0;
+    try {
+      for (let i = 0; i < rows.length; i += CH) {
+        const { error } = await sb.rpc("admin_upload_list", { p_list_name: name, p_source: $("listSource").value.trim() || null,
+                                                              p_rows: rows.slice(i, i + CH), p_replace: i === 0 && $("replace").checked });
+        if (error) throw error;
+        done = Math.min(rows.length, i + CH); $("upBar").firstElementChild.style.width = (done / rows.length * 100) + "%";
+      }
+      toast(`تم رفع ${done.toLocaleString("ar-EG")} اسم`);
+      $("mapBox").classList.add("hidden"); $("xfile").value = ""; $("xname").textContent = "ملف Excel أو CSV — صف العناوين في أول سطر"; $("listName").value = ""; $("listSource").value = "";
+      loadLists();
+    } catch (err) {
+      $("upErr").textContent = `توقف الرفع بعد ${done} صف: ${errMsg(err)}`;
+    } finally {
+      $("uploadBtn").disabled = false; $("uploadBtn").textContent = "رفع القائمة"; setTimeout(() => { $("upBar").classList.add("hidden"); $("upBar").firstElementChild.style.width = 0; }, 800);
+    }
+  });
+
+  // Users
+  async function adminCall(body) {
+    const { data, error } = await sb.functions.invoke("admin-users", { body });
+    if (error) { let m = errMsg(error); try { m = (await error.context.json()).error || m; } catch {} throw new Error(m); }
+    return data;
+  }
+  async function loadUsers() {
+    const { data, error } = await sb.rpc("admin_users");
+    if (error) return toast(errMsg(error));
+    $("usersTbl").innerHTML = `<tr><th>المستخدم</th><th>الإدارة</th><th>الصلاحية</th><th>الحالة</th><th>استعلامات 30 يوم</th><th></th></tr>` +
+      data.map((u) => `<tr>
+        <td><b>${esc(u.full_name)}</b><div class="muted" dir="ltr" style="text-align:right">${esc(u.username)}</div></td>
+        <td>${esc(u.department)}</td>
+        <td>${u.role === "admin" ? "أدمن" : "مستعلِم"}</td>
+        <td>${u.active ? '<span class="badge" style="background:var(--greenbg);color:var(--green)">نشط</span>' : '<span class="badge b-gray">موقوف</span>'}</td>
+        <td>${u.searches_30d}</td>
+        <td style="white-space:nowrap">
+          <button class="btn ghost sm" data-a="${u.active ? "deactivate" : "activate"}" data-id="${u.id}">${u.active ? "إيقاف" : "تفعيل"}</button>
+          <button class="btn ghost sm" data-a="reset_password" data-id="${u.id}">كلمة مرور</button>
+          <button class="btn ghost sm" data-a="set_role" data-role="${u.role === "admin" ? "user" : "admin"}" data-id="${u.id}">${u.role === "admin" ? "إلغاء أدمن" : "جعله أدمن"}</button>
+        </td></tr>`).join("");
+  }
+  $("usersTbl").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-a]"); if (!b) return;
+    const body = { action: b.dataset.a, user_id: b.dataset.id };
+    if (body.action === "reset_password") { const p = prompt("كلمة المرور الجديدة (10 أحرف على الأقل):"); if (!p) return; body.password = p; }
+    if (body.action === "set_role") body.role = b.dataset.role;
+    if (body.action === "deactivate" && !confirm("إيقاف هذا المستخدم؟ لن يتمكن من الدخول.")) return;
+    try { await adminCall(body); toast("تم"); loadUsers(); } catch (err) { toast(err.message); }
+  });
+  $("newUser").addEventListener("submit", async (e) => {
+    e.preventDefault(); $("nuErr").textContent = "";
+    try {
+      await adminCall({ action: "create", username: $("nuUser").value.trim(), full_name: $("nuName").value.trim(),
+                        department: $("nuDept").value.trim(), password: $("nuPass").value, role: $("nuRole").value });
+      toast("تمت إضافة المستخدم"); e.target.reset(); loadUsers();
+    } catch (err) { $("nuErr").textContent = err.message; }
+  });
+
+  // Logs
+  let logs = [];
+  async function loadLogs() {
+    const { data, error } = await sb.rpc("admin_search_logs", { p_limit: 1000 });
+    if (error) return toast(errMsg(error));
+    logs = data; drawLogs();
+  }
+  function drawLogs() {
+    const f = $("logFilter").value.trim();
+    const rows = logs.filter((l) => !f || (l.query_text + " " + l.username + " " + (l.full_name || "")).includes(f));
+    $("logsTbl").innerHTML = `<tr><th>#</th><th>الوقت</th><th>المستخدم</th><th>النوع</th><th>المُستعلَم عنه</th><th>النتيجة</th></tr>` +
+      rows.map((l) => `<tr><td>${l.id}</td><td>${fmtDate(l.searched_at)}</td><td>${esc(l.full_name || l.username)}</td><td>${TYPE_LBL[l.search_type] || l.search_type}</td>
+        <td>${esc(l.query_text)}</td><td>${l.result_count ? `<span class="badge ${l.top_score >= 70 ? "b-red" : "b-amber"}">${l.result_count} — ${Math.round(l.top_score)}%</span>` : '<span class="muted">لا يوجد</span>'}</td></tr>`).join("");
+  }
+  $("logFilter").addEventListener("input", drawLogs);
+  $("logCsv").onclick = () => {
+    const head = ["id", "searched_at", "username", "full_name", "search_type", "query_text", "result_count", "top_score"];
+    const csv = "\uFEFF" + [head.join(","), ...logs.map((l) => head.map((h) => `"${String(l[h] ?? "").replace(/"/g, '""')}"`).join(","))].join("\n");
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    a.download = `search-log-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+  };
+
+  // ---------------- Start ----------------
+  sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT" && me) showLogin(); });
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  boot();
+})();
+</script>
+</body>
+</html>
