@@ -1,6 +1,6 @@
 // Service worker: يخزن واجهة التطبيق فقط علشان يتثبت ويفتح بسرعة.
 // لا يخزن أي نتائج استعلام ولا أي بيانات من السيرفر.
-const CACHE = "malaz-screening-v2";
+const CACHE = "malaz-screening-v3";
 const SHELL = ["./", "./index.html", "./config.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {

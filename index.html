@@ -72,6 +72,13 @@
   .seg button{flex:1;border:0;background:transparent;padding:10px 6px;border-radius:9px;font-size:14px;color:var(--muted);cursor:pointer;font-weight:500}
   .seg button.on{background:#fff;color:var(--navy);box-shadow:0 1px 3px rgba(0,0,0,.08);font-weight:700}
   .hint{font-size:12px;color:var(--muted);margin-top:6px}
+  .kind{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+  .kind button{border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:12px 8px;cursor:pointer;text-align:center;color:var(--navy2)}
+  .kind button b{display:block;font-size:15px;margin-bottom:2px}
+  .kind button span{font-size:12px;color:var(--muted)}
+  .kind button.on{border-color:var(--teal);background:#EAF6F5;box-shadow:0 0 0 3px rgba(14,140,131,.12)}
+  .kind-lbl{font-size:13px;color:var(--muted);margin:0 0 8px}
+  .matched{display:inline-block;background:#EAF6F5;color:var(--teal);border:1px solid #BFE3DF;border-radius:8px;padding:3px 9px;font-size:13px;font-weight:600;margin-bottom:8px}
 
   /* Results */
   .verdict{border-radius:var(--radius);padding:16px 18px;margin-bottom:12px;display:flex;gap:12px;align-items:flex-start}
@@ -153,11 +160,12 @@
   <main class="wrap" id="searchView">
     <div class="card no-print">
       <h2>استعلام جديد</h2>
-      <div class="seg" id="seg">
-        <button type="button" data-t="name" class="on">بالاسم</button>
-        <button type="button" data-t="national_id">الرقم القومي</button>
-        <button type="button" data-t="passport">جواز السفر</button>
+      <p class="kind-lbl">الاستعلام عن:</p>
+      <div class="kind" id="kind">
+        <button type="button" data-k="person" class="on"><b>عميل (فرد)</b><span>عميل محتمل</span></button>
+        <button type="button" data-k="company"><b>شركة / تاجر</b><span>جهة سيتم التعاقد معها</span></button>
       </div>
+      <div class="seg" id="seg"></div>
       <form id="searchForm" autocomplete="off">
         <input type="search" id="q" enterkeyhint="search" autocomplete="off">
         <div class="hint" id="qHint"></div>
@@ -288,7 +296,7 @@
     $("hdrUser").textContent = [p.full_name || p.username, p.department].filter(Boolean).join(" — ");
     $("adminToggle").classList.toggle("hidden", p.role !== "admin");
     $("login").classList.add("hidden"); $("app").classList.remove("hidden");
-    showSearch(); setType("name"); $("q").focus();
+    showSearch(); setKind("person"); $("q").focus();
   }
 
   $("logoutBtn").onclick = async () => { await sb.auth.signOut(); $("result").innerHTML = ""; showLogin(); };
@@ -300,17 +308,32 @@
   resetIdle();
 
   // ---------------- Search ----------------
-  let sType = "name";
+  let sType = "name", sKind = "person";
+  const KINDS = {
+    person:  [["name", "بالاسم"], ["national_id", "الرقم القومي"], ["passport", "جواز السفر"]],
+    company: [["company_name", "اسم الشركة"], ["owner_name", "اسم المالك"], ["company_number", "أي رقم"]],
+  };
   const HINTS = {
+    company_name: ["اسم الشركة أو السمة التجارية", "بالعربي أو بالإنجليزي — كلمات مثل (شركة، مؤسسة، للتجارة، for trading) بتتجاهل تلقائيًا"],
+    owner_name: ["اسم المالك أو أحد الملاك (منشأة فردية / شركة تضامن)", "نفس طريقة البحث بالاسم — بالعربي أو بالإنجليزي، ثنائي على الأقل"],
+    company_number: ["أي رقم متاح: سجل تجاري، بطاقة ضريبية، رقم قومي للمالك، موبايل", "مش لازم تحدد نوع الرقم — النتيجة هتوضح الرقم طابق أنهي بيان"],
     name: ["اكتب الاسم كما في البطاقة (ثنائي على الأقل، والأفضل رباعي)", "بالعربي أو بالإنجليزي — البحث بيطابق الاسم العربي مع نفس الاسم مكتوب بالإنجليزي"],
     national_id: ["الرقم القومي كامل أو جزء منه", "14 رقم = مطابقة تامة، أو 7 أرقام متتالية على الأقل للبحث بجزء من الرقم"],
     passport: ["رقم جواز السفر", "مطابقة تامة فقط"],
   };
+  function setKind(k) {
+    sKind = k;
+    document.querySelectorAll("#kind button").forEach((b) => b.classList.toggle("on", b.dataset.k === k));
+    $("seg").innerHTML = KINDS[k].map(([t, l]) => `<button type="button" data-t="${t}">${l}</button>`).join("");
+    $("result").innerHTML = "";
+    setType(KINDS[k][0][0]);
+  }
+  $("kind").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { setKind(b.dataset.k); $("q").focus(); } });
   function setType(t) {
     sType = t;
     document.querySelectorAll("#seg button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
     $("q").placeholder = HINTS[t][0]; $("qHint").textContent = HINTS[t][1];
-    $("q").inputMode = t === "national_id" ? "numeric" : "text";
+    $("q").inputMode = (t === "national_id" || t === "company_number") ? "numeric" : "text";
     $("q").value = ""; $("searchErr").textContent = "";
   }
   $("seg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { setType(b.dataset.t); $("q").focus(); } });
@@ -329,7 +352,8 @@
     renderResult(q, data);
   });
 
-  const TYPE_LBL = { name: "الاسم", national_id: "الرقم القومي", passport: "جواز السفر" };
+  const TYPE_LBL = { name: "الاسم", national_id: "الرقم القومي", passport: "جواز السفر",
+                     company_name: "اسم الشركة", owner_name: "اسم المالك", company_number: "الرقم" };
   function scoreBadge(s, partial, phonetic) {
     const p = (partial ? " · جزئي" : "") + (phonetic ? " · صوتي" : "");
     if (s >= 90) return `<span class="badge b-red">تطابق قوي ${s}%${p}</span>`;
@@ -350,7 +374,9 @@
     if (!res.length) {
       v = `<div class="verdict v-ok"><div class="ic">✓</div><div><b>لا يوجد تطابق</b><p>لم يظهر ${esc(TYPE_LBL[sType])} المُدخل في أي من القوائم المسجلة على المنصة.</p></div></div>`;
     } else if (top >= 70) {
-      v = `<div class="verdict v-hit"><div class="ic">!</div><div><b>يوجد تطابق محتمل (${res.length})</b><p>لا تستكمل التعامل مع العميل. قارن البيانات أدناه ببيانات العميل (الرقم القومي، تاريخ الميلاد، الجنسية)، وأبلغ مسؤول الامتثال فورًا مع رقم مرجع الاستعلام.</p></div></div>`;
+      v = `<div class="verdict v-hit"><div class="ic">!</div><div><b>يوجد تطابق محتمل (${res.length})</b><p>${sKind === "company"
+        ? "لا تستكمل التعاقد مع الشركة/التاجر. قارن البيانات أدناه (السجل التجاري، البطاقة الضريبية، الرقم القومي للمالك)، وأبلغ مسؤول الامتثال وإدارة المخاطر فورًا مع رقم مرجع الاستعلام."
+        : "لا تستكمل التعامل مع العميل. قارن البيانات أدناه ببيانات العميل (الرقم القومي، تاريخ الميلاد، الجنسية)، وأبلغ مسؤول الامتثال فورًا مع رقم مرجع الاستعلام."}</p></div></div>`;
     } else if (res.every((r) => isCleared(r.status))) {
       v = `<div class="verdict v-weak"><div class="ic">i</div><div><b>مُدرج سابقًا ثم رُفع من القائمة</b><p>الاسم ظهر بحالة "تم التصالح / Not Blacklisted". تأكد من المطابقة، وراجع مسؤول الامتثال قبل اتخاذ القرار.</p></div></div>`;
     } else {
@@ -359,10 +385,11 @@
     const rows = res.map((r) => {
       const f = [["القائمة", r.list_name], ["النوع", r.subject_type], ["الرقم القومي", r.national_id], ["جواز السفر", r.passport_no],
                  ["الجنسية", r.nationality], ["تاريخ الميلاد", r.birth_date], ["الشركة", r.company_name !== r.full_name ? r.company_name : ""],
+                 ["السجل التجاري", r.registration_no], ["البطاقة الضريبية", r.tax_no], ["مأمورية الضرائب", r.tax_office], ["العنوان", r.address],
                  ["الموبايل", r.mobile], ["سبب الإدراج", r.listing_reason], ["التفاصيل", r.reason_detail], ["الجهة المُبلِّغة", r.data_source],
                  ["تاريخ الإدراج", r.listing_date], ["رقم المرجع/القرار", r.reference_no]]
         .filter(([, x]) => x).map(([k, x]) => `<span>${k}</span><span>${esc(x)}</span>`).join("");
-      return `<div class="hit"><div class="top"><div class="nm">${esc(r.full_name)}</div>${scoreBadge(+r.score, r.partial, r.phonetic)}${statusBadge(r.status)}</div><div class="kv">${f}</div></div>`;
+      return `<div class="hit"><div class="top"><div class="nm">${esc(r.full_name)}</div>${scoreBadge(+r.score, r.partial, r.phonetic)}${statusBadge(r.status)}</div>${r.matched_field ? `<div class="matched">الرقم المُدخل = ${esc(r.matched_field)}${r.partial ? " (جزء من الرقم)" : ""}</div>` : ""}<div class="kv">${f}</div></div>`;
     }).join("");
     const lists = (d.lists || []).map((l) => `${esc(l.name)} (آخر تحديث ${new Date(l.updated).toLocaleDateString("ar-EG")})`).join("، ") || "لا توجد قوائم مرفوعة";
     $("result").innerHTML = `
@@ -434,6 +461,9 @@
     ["mobile", "الموبايل", /mobile|موبايل|هاتف|phone/i],
     ["company_name", "اسم الشركة", /company|شركة|منشأة/i],
     ["tax_no", "الرقم الضريبي", /tax.?no|ضريب/i],
+    ["registration_no", "السجل التجاري", /registration|سجل/i],
+    ["tax_office", "مأمورية الضرائب", /tax.?office|مأمورية/i],
+    ["address", "العنوان", /address|عنوان/i],
   ];
   const ID_FIELDS = new Set(["national_id", "passport_no", "mobile", "tax_no"]);
   let wb = null, sheetRows = null, sheetRaw = null, headers = [];
