@@ -224,14 +224,20 @@
       <div class="card">
         <h3>إضافة مستخدم</h3>
         <form id="newUser" class="grid2" autocomplete="off">
-          <div><label>اسم المستخدم (إنجليزي)</label><input type="text" id="nuUser" autocapitalize="off" spellcheck="false" required></div>
+          <div><label>اسم المستخدم (إنجليزي، مثال: ahmed.ali — مش الإيميل)</label><input type="text" id="nuUser" dir="ltr" autocapitalize="off" spellcheck="false" required></div>
           <div><label>الاسم بالكامل</label><input type="text" id="nuName" required></div>
           <div><label>الإدارة / الفرع</label><input type="text" id="nuDept"></div>
-          <div><label>كلمة مرور مبدئية (10 أحرف على الأقل)</label><input type="text" id="nuPass" required minlength="10"></div>
+          <div><label>كلمة مرور مبدئية (تتولد تلقائيًا)</label><div style="display:flex;gap:6px"><input type="text" id="nuPass" required minlength="10" autocomplete="off" dir="ltr"><button type="button" class="btn ghost sm" id="genPass">توليد</button></div></div>
           <div><label>الصلاحية</label><select id="nuRole"><option value="user">مستعلِم</option><option value="admin">أدمن</option></select></div>
           <div style="display:flex;align-items:flex-end"><button class="btn block" type="submit">إضافة</button></div>
         </form>
         <div class="err" id="nuErr"></div>
+        <div id="credBox" class="hidden" style="margin-top:12px;border:1px solid #BFE3DF;background:#EAF6F5;border-radius:12px;padding:14px">
+          <b style="color:var(--teal)">بيانات الدخول — ابعتها للموظف</b>
+          <pre id="credText" dir="rtl" style="white-space:pre-wrap;font-family:inherit;font-size:14px;margin:8px 0;line-height:1.9"></pre>
+          <button type="button" class="btn sm" id="credCopy">نسخ البيانات</button>
+          <span class="muted" style="margin-inline-start:8px">كلمة المرور مش هتظهر تاني بعد ما تقفل الصفحة</span>
+        </div>
       </div>
       <div class="card">
         <h3>المستخدمون</h3>
@@ -422,6 +428,7 @@
   function openPanel(p) {
     document.querySelectorAll("#adminTabs button").forEach((b) => b.classList.toggle("on", b.dataset.p === p));
     ["lists", "users", "logs"].forEach((x) => $("p-" + x).classList.toggle("hidden", x !== p));
+    if (p === "users" && !$("nuPass").value) $("nuPass").value = genPassword();
     ({ lists: loadLists, users: loadUsers, logs: loadLogs })[p]();
   }
 
@@ -564,10 +571,27 @@
           <button class="btn ghost sm" data-a="set_role" data-role="${u.role === "admin" ? "user" : "admin"}" data-id="${u.id}">${u.role === "admin" ? "إلغاء أدمن" : "جعله أدمن"}</button>
         </td></tr>`).join("");
   }
+  const genPassword = () => {
+    const a = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789", r = new Uint32Array(12);
+    crypto.getRandomValues(r); return Array.from(r, (x) => a[x % a.length]).join("");
+  };
+  $("genPass").onclick = () => { $("nuPass").value = genPassword(); };
+  const showCreds = (username, fullName, password) => {
+    $("credText").textContent =
+      `الاسم: ${fullName || username}\nالرابط: ${location.origin}${location.pathname}\nاسم المستخدم: ${username}\nكلمة المرور: ${password}\n\n(اسم المستخدم بيتكتب زي ما هو، مش الإيميل)`;
+    $("credBox").classList.remove("hidden"); $("credBox").scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+  $("credCopy").onclick = async () => { try { await navigator.clipboard.writeText($("credText").textContent); toast("اتنسخت"); } catch { toast("انسخها يدويًا"); } };
   $("usersTbl").addEventListener("click", async (e) => {
     const b = e.target.closest("[data-a]"); if (!b) return;
     const body = { action: b.dataset.a, user_id: b.dataset.id };
-    if (body.action === "reset_password") { const p = prompt("كلمة المرور الجديدة (10 أحرف على الأقل):"); if (!p) return; body.password = p; }
+    if (body.action === "reset_password") {
+      const row = b.closest("tr"), uname = row.querySelector("div[dir=ltr]").textContent, fname = row.querySelector("b").textContent;
+      if (!confirm(`تعيين كلمة مرور جديدة لـ ${fname}؟ كلمة المرور القديمة هتتلغي.`)) return;
+      body.password = genPassword();
+      try { await adminCall(body); showCreds(uname, fname, body.password); toast("تم تغيير كلمة المرور"); } catch (err) { toast(err.message); }
+      return;
+    }
     if (body.action === "set_role") body.role = b.dataset.role;
     if (body.action === "deactivate" && !confirm("إيقاف هذا المستخدم؟ لن يتمكن من الدخول.")) return;
     try { await adminCall(body); toast("تم"); loadUsers(); } catch (err) { toast(err.message); }
@@ -575,9 +599,10 @@
   $("newUser").addEventListener("submit", async (e) => {
     e.preventDefault(); $("nuErr").textContent = "";
     try {
-      await adminCall({ action: "create", username: $("nuUser").value.trim(), full_name: $("nuName").value.trim(),
-                        department: $("nuDept").value.trim(), password: $("nuPass").value, role: $("nuRole").value });
-      toast("تمت إضافة المستخدم"); e.target.reset(); loadUsers();
+      const uname = $("nuUser").value.trim().toLowerCase(), fname = $("nuName").value.trim(), pass = $("nuPass").value;
+      await adminCall({ action: "create", username: uname, full_name: fname,
+                        department: $("nuDept").value.trim(), password: pass, role: $("nuRole").value });
+      toast("تمت إضافة المستخدم"); e.target.reset(); $("nuPass").value = genPassword(); showCreds(uname, fname, pass); loadUsers();
     } catch (err) { $("nuErr").textContent = err.message; }
   });
 
